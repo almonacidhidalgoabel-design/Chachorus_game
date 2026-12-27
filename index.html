@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chanchorus - Los Minijuegos de Horus</title>
+    <!-- Tailwind CSS para diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente amigable y divertida -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos base optimizados para iPad y pantallas táctiles */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 50%, #FCD34D 100%);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: none;
+            min-height: 100vh;
+            width: 100vw;
+        }
+
+        /* Animación de flotado para la mascota */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-10px) rotate(1deg); }
+        }
+
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* Botones estilo burbuja / 3D para iPad */
+        .btn-bully {
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2), 0 10px 20px rgba(0,0,0,0.15);
+        }
+        .btn-bully:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2), 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        /* Canvas responsivo */
+        canvas {
+            display: block;
+            touch-action: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Estilos para las cartas del juego de Memoria */
+        .memory-card {
+            perspective: 1000px;
+            cursor: pointer;
+        }
+        .memory-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .memory-card.flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-card-front, .memory-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+        }
+        .memory-card-front {
+            background: linear-gradient(135deg, #8B4513 0%, #A0522D 100%);
+            border: 4px solid #FFF8E7;
+        }
+        .memory-card-back {
+            background: #FFFBEB;
+            border: 4px solid #F59E0B;
+            transform: rotateY(180deg);
+        }
+        .memory-card.matched .memory-card-back {
+            background: #D1FAE5;
+            border-color: #10B981;
+        }
+
+        /* Modal personalizado (sin alert) */
+        .modal-backdrop {
+            background: rgba(67, 20, 7, 0.65);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between h-screen w-screen overflow-hidden text-amber-950">
+
+    <!-- ================= BARRA SUPERIOR (HUD GLOBAL) ================= -->
+    <header class="w-full max-w-5xl px-4 py-3 flex items-center justify-between z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <button id="btn-home" onclick="showScreen('menu')" class="hidden btn-bully bg-white text-amber-900 px-4 py-2 rounded-2xl font-bold text-lg flex items-center gap-2 border-2 border-amber-200">
+                <span>🏠</span> <span class="hidden sm:inline">Menú</span>
+            </button>
+            <div class="bg-white/90 px-4 py-1.5 rounded-2xl shadow border-2 border-amber-300 flex items-center gap-2">
+                <span class="text-2xl">🐾</span>
+                <span class="font-bold text-xl tracking-wide text-amber-900">CHANCHORUS</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btn-scores" onclick="openScoresModal()" class="btn-bully bg-amber-500 text-white px-4 py-2 rounded-2xl font-bold text-base sm:text-lg flex items-center gap-2 border-2 border-amber-300">
+                <span>🏆</span> <span class="hidden sm:inline">Récords</span>
+            </button>
+            <button id="btn-sound" onclick="toggleSound()" class="btn-bully bg-white text-amber-900 w-12 h-11 rounded-2xl font-bold text-xl flex items-center justify-center border-2 border-amber-200" title="Sonido">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= PANTALLA 1: MENÚ PRINCIPAL ================= -->
+    <main id="screen-menu" class="w-full max-w-5xl flex-1 flex flex-col items-center justify-center px-4 pb-6 gap-4 sm:gap-6 overflow-y-auto">
+        <!-- Ilustración SVG de Horus -->
+        <div class="flex flex-col items-center text-center">
+            <div class="w-40 h-40 sm:w-48 sm:h-48 animate-float drop-shadow-xl">
+                <!-- SVG de Horus: Micro American Bully Marrón con pecho blanco -->
+                <svg viewBox="0 0 200 200" class="w-full h-full">
+                    <!-- Sombra en el suelo -->
+                    <ellipse cx="100" cy="182" rx="58" ry="12" fill="rgba(120, 53, 15, 0.2)"/>
+                    <!-- Patas traseras cortas y robustas -->
+                    <rect x="48" y="138" width="24" height="38" rx="12" fill="#70360E"/>
+                    <rect x="128" y="138" width="24" height="38" rx="12" fill="#70360E"/>
+                    <!-- Cuerpo compacto y musculoso de Micro Bully -->
+                    <ellipse cx="100" cy="135" rx="56" ry="38" fill="#8B4513"/>
+                    <!-- Pecho ancho con mancha blanca característica -->
+                    <path d="M72 108 Q100 100 128 108 Q138 148 100 164 Q62 148 72 108 Z" fill="#FFFFFF"/>
+                    <!-- Patas delanteras anchas (postura bully) -->
+                    <rect x="58" y="135" width="24" height="44" rx="11" fill="#A0522D" stroke="#70360E" stroke-width="2"/>
+                    <ellipse cx="70" cy="175" rx="13" ry="7" fill="#FFFFFF"/>
+                    <rect x="118" y="135" width="24" height="44" rx="11" fill="#A0522D" stroke="#70360E" stroke-width="2"/>
+                    <ellipse cx="130" cy="175" rx="13" ry="7" fill="#FFFFFF"/>
+                    <!-- Orejas cortas / triangulares de bully -->
+                    <path d="M48 64 L36 30 Q58 34 72 52 Z" fill="#70360E"/>
+                    <path d="M51 58 L43 37 Q56 40 65 51 Z" fill="#D28E6D"/>
+                    <path d="M152 64 L164 30 Q142 34 128 52 Z" fill="#70360E"/>
+                    <path d="M149 58 L157 37 Q144 40 135 51 Z" fill="#D28E6D"/>
+                    <!-- Cabeza ancha y cuadrada de Micro American Bully -->
+                    <rect x="44" y="42" width="112" height="82" rx="36" fill="#A0522D"/>
+                    <!-- Arrugas tiernas en la frente -->
+                    <path d="M84 56 Q100 50 116 56" fill="none" stroke="#70360E" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+                    <!-- Pequeña línea blanca en el hocico -->
+                    <path d="M93 70 Q100 66 107 70 L105 94 L95 94 Z" fill="#FFFFFF" opacity="0.9"/>
+                    <!-- Hocico ancho y compacto -->
+                    <ellipse cx="100" cy="100" rx="34" ry="22" fill="#8B4513"/>
+                    <ellipse cx="100" cy="103" rx="22" ry="14" fill="#FFFFFF"/>
+                    <!-- Ojos expresivos -->
+                    <circle cx="74" cy="78" r="9" fill="#1F1209"/>
+                    <circle cx="71" cy="75" r="3" fill="#FFFFFF"/>
+                    <circle cx="126" cy="78" r="9" fill="#1F1209"/>
+                    <circle cx="123" cy="75" r="3" fill="#FFFFFF"/>
+                    <!-- Nariz negra grande -->
+                    <ellipse cx="100" cy="94" rx="13" ry="9" fill="#1C1917"/>
+                    <ellipse cx="96" cy="91" rx="4" ry="2.2" fill="#78716C"/>
+                    <!-- Boca feliz y lengua rosada afuera -->
+                    <path d="M86 106 Q100 118 114 106" fill="none" stroke="#1C1917" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M94 111 Q100 128 106 111 Z" fill="#FB7185" stroke="#E11D48" stroke-width="1.5"/>
+                    <!-- Collar rojo con plaquita de Horus -->
+                    <path d="M62 118 Q100 132 138 118" fill="none" stroke="#EF4444" stroke-width="8" stroke-linecap="round"/>
+                    <circle cx="100" cy="129" r="7" fill="#FBBF24" stroke="#B45309" stroke-width="2"/>
+                </svg>
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-bold text-amber-950 drop-shadow-sm mt-1">¡Hola, soy Horus!</h1>
+            <p class="text-amber-800 text-lg sm:text-xl font-medium">Elige un minijuego en <span class="font-bold text-amber-950">Chanchorus</span></p>
+        </div>
+
+        <!-- Tarjetas de los 3 minijuegos (Botones grandes para iPad) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 w-full max-w-4xl">
+            <!-- Juego 1 -->
+            <button onclick="startGame('catch')" class="btn-bully bg-gradient-to-b from-orange-400 to-orange-500 text-white rounded-3xl p-5 flex flex-col items-center text-center border-4 border-white">
+                <div class="text-5xl mb-2">🦴</div>
+                <h2 class="text-2xl font-bold mb-1">Atrapa las Croquetas</h2>
+                <p class="text-orange-100 text-sm sm:text-base">Atrapa huesos y premios. ¡Esquiva el brócoli y zapatos!</p>
+                <span class="mt-3 bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Récord: <span id="menu-best-catch">0</span></span>
+            </button>
+
+            <!-- Juego 2 -->
+            <button onclick="startGame('jump')" class="btn-bully bg-gradient-to-b from-emerald-400 to-emerald-600 text-white rounded-3xl p-5 flex flex-col items-center text-center border-4 border-white">
+                <div class="text-5xl mb-2">🏃‍♂️</div>
+                <h2 class="text-2xl font-bold mb-1">Salto Bully</h2>
+                <p class="text-emerald-100 text-sm sm:text-base">¡Corre sin parar y salta charcos y conos de tráfico!</p>
+                <span class="mt-3 bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Récord: <span id="menu-best-jump">0</span></span>
+            </button>
+
+            <!-- Juego 3 -->
+            <button onclick="startGame('memory')" class="btn-bully bg-gradient-to-b from-sky-400 to-sky-600 text-white rounded-3xl p-5 flex flex-col items-center text-center border-4 border-white">
+                <div class="text-5xl mb-2">🃏</div>
+                <h2 class="text-2xl font-bold mb-1">Memoria de Horus</h2>
+                <p class="text-sky-100 text-sm sm:text-base">Encuentra las parejas de Horus, huesos, pelotas y patitas.</p>
+                <span class="mt-3 bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Mejor: <span id="menu-best-memory">--</span> mov.</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- ================= PANTALLA 2: ATRAPA LAS CROQUETAS ================= -->
+    <section id="screen-catch" class="hidden w-full max-w-4xl flex-1 flex flex-col items-center justify-between px-3 pb-3 gap-2">
+        <!-- Marcador superior -->
+        <div class="w-full flex items-center justify-between bg-white/90 px-4 py-2 rounded-2xl shadow border-2 border-orange-200 font-bold text-lg">
+            <div>Puntos: <span id="catch-score" class="text-orange-600">0</span></div>
+            <div id="catch-lives" class="tracking-widest text-xl">❤️❤️❤️</div>
+            <div class="text-sm sm:text-base text-amber-800">Récord: <span id="catch-best">0</span></div>
+        </div>
+
+        <!-- Área de juego (Canvas) -->
+        <div class="relative w-full flex-1 bg-gradient-to-b from-sky-300 via-sky-200 to-green-300 rounded-3xl overflow-hidden border-4 border-white shadow-xl" id="catch-container">
+            <canvas id="catch-canvas"></canvas>
+        </div>
+
+        <!-- Controles grandes para iPad -->
+        <div class="w-full flex items-center justify-center gap-6 shrink-0 pt-1">
+            <button id="catch-left" class="btn-bully bg-orange-500 text-white w-32 sm:w-40 h-16 rounded-2xl text-3xl font-bold border-4 border-white flex items-center justify-center active:bg-orange-600">
+                ⬅️
+            </button>
+            <button id="catch-right" class="btn-bully bg-orange-500 text-white w-32 sm:w-40 h-16 rounded-2xl text-3xl font-bold border-4 border-white flex items-center justify-center active:bg-orange-600">
+                ➡️
+            </button>
+        </div>
+    </section>
+
+    <!-- ================= PANTALLA 3: SALTO BULLY ================= -->
+    <section id="screen-jump" class="hidden w-full max-w-4xl flex-1 flex flex-col items-center justify-between px-3 pb-3 gap-2">
+        <!-- Marcador superior -->
+        <div class="w-full flex items-center justify-between bg-white/90 px-4 py-2 rounded-2xl shadow border-2 border-emerald-200 font-bold text-lg">
+            <div>Distancia: <span id="jump-score" class="text-emerald-600">0</span> m</div>
+            <div class="text-sm sm:text-base text-amber-800">Récord: <span id="jump-best">0</span> m</div>
+        </div>
+
+        <!-- Área de juego (Canvas) -->
+        <div class="relative w-full flex-1 bg-gradient-to-b from-sky-400 via-sky-200 to-amber-100 rounded-3xl overflow-hidden border-4 border-white shadow-xl" id="jump-container">
+            <canvas id="jump-canvas"></canvas>
+            <div id="jump-hint" class="absolute top-6 left-0 right-0 text-center pointer-events-none">
+                <span class="bg-white/85 px-4 py-1.5 rounded-full font-bold text-emerald-800 shadow text-base sm:text-lg">
+                    ¡Toca la pantalla para saltar!
+                </span>
+            </div>
+        </div>
+
+        <!-- Botón grande de salto para iPad -->
+        <div class="w-full flex items-center justify-center shrink-0 pt-1">
+            <button id="jump-btn" class="btn-bully bg-emerald-500 text-white w-full max-w-sm h-16 rounded-2xl text-2xl font-bold border-4 border-white flex items-center justify-center gap-3 active:bg-emerald-600">
+                ⬆️ ¡SALTA, HORUS!
+            </button>
+        </div>
+    </section>
+
+    <!-- ================= PANTALLA 4: MEMORIA DE HORUS ================= -->
+    <section id="screen-memory" class="hidden w-full max-w-3xl flex-1 flex flex-col items-center justify-between px-3 pb-4 gap-3">
+        <!-- Marcador superior -->
+        <div class="w-full flex items-center justify-between bg-white/90 px-4 py-2 rounded-2xl shadow border-2 border-sky-200 font-bold text-lg">
+            <div>Movimientos: <span id="memory-moves" class="text-sky-600">0</span></div>
+            <div>Parejas: <span id="memory-pairs" class="text-emerald-600">0</span>/6</div>
+            <button onclick="initMemoryGame()" class="btn-bully bg-sky-500 text-white px-3 py-1 rounded-xl text-sm border-2 border-white">
+                🔄 Reiniciar
+            </button>
+        </div>
+
+        <!-- Tablero de cartas responsivo para iPad -->
+        <div id="memory-grid" class="w-full flex-1 grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 p-2 max-h-[520px]">
+            <!-- Las cartas se generan con JS -->
+        </div>
+    </section>
+
+    <!-- ================= MODAL DE FIN DE JUEGO / MENSAJE ================= -->
+    <div id="modal-gameover" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl border-4 border-amber-400">
+            <div id="modal-emoji" class="text-6xl mb-2">🎉</div>
+            <h2 id="modal-title" class="text-3xl font-bold text-amber-950 mb-1">¡Buen intento!</h2>
+            <p id="modal-message" class="text-lg text-amber-800 mb-4 font-medium">Puntuación: 0</p>
+            <div id="modal-new-record" class="hidden bg-amber-100 text-amber-900 font-bold px-4 py-1.5 rounded-full mb-4 inline-block border-2 border-amber-300">
+                🏆 ¡NUEVO RÉCORD!
+            </div>
+            <div class="flex flex-col gap-3 mt-2">
+                <button id="modal-retry" class="btn-bully bg-emerald-500 text-white py-3 rounded-2xl text-xl font-bold border-2 border-emerald-300">
+                    🔄 Jugar de nuevo
+                </button>
+                <button onclick="closeModal(); showScreen('menu');" class="btn-bully bg-amber-200 text-amber-950 py-3 rounded-2xl text-lg font-bold border-2 border-amber-300">
+                    🏠 Volver al Menú
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL DE RÉCORDS (LOCALSTORAGE) ================= -->
+    <div id="modal-scores" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-amber-400">
+            <div class="text-5xl mb-2">🏆</div>
+            <h2 class="text-2xl font-bold text-amber-950 mb-4">Récords de Horus</h2>
+            <div class="space-y-3 text-left mb-6">
+                <div class="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-2xl border-2 border-orange-200">
+                    <span class="font-bold text-orange-900">🦴 Atrapa las Croquetas</span>
+                    <span id="score-list-catch" class="font-bold text-xl text-orange-600">0</span>
+                </div>
+                <div class="flex justify-between items-center bg-emerald-50 px-4 py-3 rounded-2xl border-2 border-emerald-200">
+                    <span class="font-bold text-emerald-900">🏃‍♂️ Salto Bully</span>
+                    <span id="score-list-jump" class="font-bold text-xl text-emerald-600">0 m</span>
+                </div>
+                <div class="flex justify-between items-center bg-sky-50 px-4 py-3 rounded-2xl border-2 border-sky-200">
+                    <span class="font-bold text-sky-900">🃏 Memoria de Horus</span>
+                    <span id="score-list-memory" class="font-bold text-xl text-sky-600">-- mov.</span>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modal-scores').classList.add('hidden')" class="btn-bully w-full bg-amber-500 text-white py-3 rounded-2xl text-lg font-bold border-2 border-amber-300">
+                Cerrar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. SISTEMA DE SONIDO (WEB AUDIO API) Y ESTADO GLOBAL
+           ========================================================= */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) {
+                initAudio();
+                playSound('click');
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            switch (type) {
+                case 'good':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.12); // G5
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                    break;
+                case 'bad':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                    break;
+                case 'jump':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(260, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                    break;
+                case 'flip':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                    break;
+                case 'win':
+                    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + i * 0.1);
+                        g.gain.setValueAtTime(0.18, now + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.25);
+                        o.start(now + i * 0.1);
+                        o.stop(now + i * 0.1 + 0.25);
+                    });
+                    break;
+                default:
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+            }
+        }
+
+        /* =========================================================
+           2. GESTIÓN DE RÉCORDS (LOCALSTORAGE)
+           ========================================================= */
+        const STORAGE_KEY = 'chanchorus_scores_v1';
+
+        function getScores() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                return saved ? JSON.parse(saved) : { catch: 0, jump: 0, memory: null };
+            } catch (e) {
+                return { catch: 0, jump: 0, memory: null };
+            }
+        }
+
+        function saveScore(game, value) {
+            const scores = getScores();
+            let isNewRecord = false;
+
+            if (game === 'memory') {
+                if (scores.memory === null || value < scores.memory) {
+                    scores.memory = value;
+                    isNewRecord = true;
+                }
+            } else {
+                if (value > scores[game]) {
+                    scores[game] = value;
+                    isNewRecord = true;
+                }
+            }
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+            } catch (e) {}
+
+            updateScoreDisplays();
+            return isNewRecord;
+        }
+
+        function updateScoreDisplays() {
+            const s = getScores();
+            document.getElementById('menu-best-catch').textContent = s.catch;
+            document.getElementById('catch-best').textContent = s.catch;
+            document.getElementById('score-list-catch').textContent = s.catch;
+
+            document.getElementById('menu-best-jump').textContent = s.jump;
+            document.getElementById('jump-best').textContent = s.jump;
+            document.getElementById('score-list-jump').textContent = s.jump + ' m';
+
+            const memText = s.memory !== null ? s.memory : '--';
+            document.getElementById('menu-best-memory').textContent = memText;
+            document.getElementById('score-list-memory').textContent = memText + ' mov.';
+        }
+
+        function openScoresModal() {
+            playSound('click');
+            updateScoreDisplays();
+            document.getElementById('modal-scores').classList.remove('hidden');
+        }
+
+        /* =========================================================
+           3. NAVEGACIÓN ENTRE PANTALLAS Y MODAL
+           ========================================================= */
+        let currentScreen = 'menu';
+        let catchAnimId = null;
+        let jumpAnimId = null;
+
+        function stopAllGames() {
+            if (catchAnimId) { cancelAnimationFrame(catchAnimId); catchAnimId = null; }
+            if (jumpAnimId) { cancelAnimationFrame(jumpAnimId); jumpAnimId = null; }
+            catchRunning = false;
+            jumpRunning = false;
+        }
+
+        function showScreen(screen) {
+            stopAllGames();
+            currentScreen = screen;
+            ['menu', 'catch', 'jump', 'memory'].forEach(id => {
+                document.getElementById('screen-' + id).classList.add('hidden');
+            });
+            document.getElementById('screen-' + screen).classList.remove('hidden');
+            document.getElementById('btn-home').classList.toggle('hidden', screen === 'menu');
+            playSound('click');
+        }
+
+        function startGame(game) {
+            initAudio();
+            showScreen(game);
+            if (game === 'catch') initCatchGame();
+            if (game === 'jump') initJumpGame();
+            if (game === 'memory') initMemoryGame();
+        }
+
+        function showGameOverModal({ emoji, title, message, isNewRecord, onRetry }) {
+            document.getElementById('modal-emoji').textContent = emoji;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('modal-new-record').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('modal-retry').onclick = () => {
+                closeModal();
+                onRetry();
+            };
+            document.getElementById('modal-gameover').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-gameover').classList.add('hidden');
+        }
+
+        /* =========================================================
+           4. FUNCIÓN PARA DIBUJAR A HORUS EN CANVAS 2D
+           (Micro American Bully marrón con pecho blanco)
+           ========================================================= */
+        function drawHorusCanvas(ctx, x, y, scale = 1, facing = 1, bounce = 0) {
+            ctx.save();
+            ctx.translate(x, y + bounce);
+            ctx.scale(facing * scale, scale);
+
+            // Sombra
+            ctx.fillStyle = 'rgba(0,0,0,0.18)';
+            ctx.beginPath();
+            ctx.ellipse(0, 32, 34, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cuerpo robusto y compacto
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.ellipse(0, 6, 32, 22, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mancha blanca del pecho
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.ellipse(10, 10, 16, 15, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Patas cortas de bully
+            ctx.fillStyle = '#70360E';
+            ctx.beginPath();
+            ctx.roundRect(-24, 16, 13, 18, 6);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(10, 16, 13, 18, 6);
+            ctx.fill();
+            // Patitas blancas
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath(); ctx.ellipse(-17, 33, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(17, 33, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Collar rojo con placa dorada
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(-4, -10);
+            ctx.quadraticCurveTo(14, -4, 24, -12);
+            ctx.stroke();
+            ctx.fillStyle = '#FBBF24';
+            ctx.beginPath(); ctx.arc(16, -2, 5, 0, Math.PI * 2); ctx.fill();
+
+            // Orejas cortas
+            ctx.fillStyle = '#70360E';
+            ctx.beginPath(); ctx.moveTo(-12, -32); ctx.lineTo(-22, -52); ctx.lineTo(-2, -40); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(14, -32); ctx.lineTo(24, -52); ctx.lineTo(4, -40); ctx.fill();
+
+            // Cabeza ancha de Micro Bully
+            ctx.fillStyle = '#A0522D';
+            ctx.beginPath();
+            ctx.roundRect(-26, -46, 56, 42, 18);
+            ctx.fill();
+
+            // Mancha blanca central en el hocico
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.ellipse(12, -16, 14, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ojos
+            ctx.fillStyle = '#1F1209';
+            ctx.beginPath(); ctx.arc(-4, -28, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(18, -28, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath(); ctx.arc(-5.5, -29.5, 1.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(16.5, -29.5, 1.5, 0, Math.PI * 2); ctx.fill();
+
+            // Nariz negra grande
+            ctx.fillStyle = '#1C1917';
+            ctx.beginPath(); ctx.ellipse(14, -19, 7, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Lengua afuera
+            ctx.fillStyle = '#FB7185';
+            ctx.beginPath(); ctx.ellipse(14, -8, 4, 6, 0.1, 0, Math.PI * 2); ctx.fill();
+
+            ctx.restore();
+        }
+
+        /* =========================================================
+           5. MINIJUEGO 1: ATRAPA LAS CROQUETAS
+           ========================================================= */
+        const catchCanvas = document.getElementById('catch-canvas');
+        const catchCtx = catchCanvas.getContext('2d');
+        let catchRunning = false;
+        let catchScore = 0;
+        let catchLives = 3;
+        let catchItems = [];
+        let catchPlayer = { x: 200, y: 0, targetX: 200, facing: 1, speed: 9 };
+        let catchKeys = { left: false, right: false };
+        let catchSpawnTimer = 0;
+
+        function resizeCatchCanvas() {
+            const c = document.getElementById('catch-container');
+            if (!c) return;
+            catchCanvas.width = c.clientWidth;
+            catchCanvas.height = c.clientHeight;
+            catchPlayer.y = catchCanvas.height - 52;
+        }
+
+        function initCatchGame() {
+            resizeCatchCanvas();
+            catchScore = 0;
+            catchLives = 3;
+            catchItems = [];
+            catchSpawnTimer = 0;
+            catchPlayer.x = catchCanvas.width / 2;
+            catchPlayer.targetX = catchPlayer.x;
+            catchPlayer.facing = 1;
+            updateCatchHUD();
+            catchRunning = true;
+            catchLoop();
+        }
+
+        function updateCatchHUD() {
+            document.getElementById('catch-score').textContent = catchScore;
+            document.getElementById('catch-lives').textContent = '❤️'.repeat(Math.max(0, catchLives)) + '🖤'.repeat(Math.max(0, 3 - catchLives));
+        }
+
+        function spawnCatchItem() {
+            const isGood = Math.random() < 0.7;
+            const goodEmojis = ['🦴', '🍖', '🥩', '🍪'];
+            const badEmojis = ['🥦', '👟'];
+            const emoji = isGood
+                ? goodEmojis[Math.floor(Math.random() * goodEmojis.length)]
+                : badEmojis[Math.floor(Math.random() * badEmojis.length)];
+            const margin = 36;
+            const x = margin + Math.random() * Math.max(10, catchCanvas.width - margin * 2);
+            const speed = 2.8 + Math.random() * 2.2 + Math.min(3.5, catchScore * 0.08);
+            catchItems.push({ x, y: -30, emoji, isGood, speed });
+        }
+
+        function catchLoop() {
+            if (!catchRunning) return;
+            catchCtx.clearRect(0, 0, catchCanvas.width, catchCanvas.height);
+
+            // Suelo de pasto
+            catchCtx.fillStyle = '#4ADE80';
+            catchCtx.fillRect(0, catchCanvas.height - 32, catchCanvas.width, 32);
+            catchCtx.fillStyle = '#22C55E';
+            catchCtx.fillRect(0, catchCanvas.height - 32, catchCanvas.width, 6);
+
+            // Movimiento del jugador
+            if (catchKeys.left) {
+                catchPlayer.x -= catchPlayer.speed;
+                catchPlayer.facing = -1;
+            }
+            if (catchKeys.right) {
+                catchPlayer.x += catchPlayer.speed;
+                catchPlayer.facing = 1;
+            }
+            catchPlayer.x = Math.max(42, Math.min(catchCanvas.width - 42, catchPlayer.x));
+
+            // Generar objetos
+            catchSpawnTimer++;
+            const spawnRate = Math.max(28, 62 - Math.floor(catchScore / 3));
+            if (catchSpawnTimer >= spawnRate) {
+                spawnCatchItem();
+                catchSpawnTimer = 0;
+            }
+
+            // Actualizar y dibujar objetos
+            for (let i = catchItems.length - 1; i >= 0; i--) {
+                const it = catchItems[i];
+                it.y += it.speed;
+                catchCtx.font = '38px serif';
+                catchCtx.textAlign = 'center';
+                catchCtx.textBaseline = 'middle';
+                catchCtx.fillText(it.emoji, it.x, it.y);
+
+                // Colisión con Horus
+                const dx = Math.abs(it.x - catchPlayer.x);
+                const dy = Math.abs(it.y - (catchPlayer.y - 10));
+                if (dx < 44 && dy < 40) {
+                    if (it.isGood) {
+                        catchScore += 10;
+                        playSound('good');
+                    } else {
+                        catchLives--;
+                        playSound('bad');
+                    }
+                    updateCatchHUD();
+                    catchItems.splice(i, 1);
+                    if (catchLives <= 0) {
+                        catchRunning = false;
+                        const isRec = saveScore('catch', catchScore);
+                        showGameOverModal({
+                            emoji: '🦴',
+                            title: '¡Qué buen festín!',
+                            message: `Horus consiguió ${catchScore} puntos`,
+                            isNewRecord: isRec,
+                            onRetry: initCatchGame
+                        });
+                        return;
+                    }
+                    continue;
+                }
+
+                if (it.y > catchCanvas.height + 40) {
+                    catchItems.splice(i, 1);
+                }
+            }
+
+            // Dibujar a Horus
+            drawHorusCanvas(catchCtx, catchPlayer.x, catchPlayer.y, 1.05, catchPlayer.facing, 0);
+
+            catchAnimId = requestAnimationFrame(catchLoop);
+        }
+
+        // Controles táctiles y botones para Atrapa las Croquetas
+        const btnLeft = document.getElementById('catch-left');
+        const btnRight = document.getElementById('catch-right');
+        const bindHold = (el, key) => {
+            el.addEventListener('pointerdown', (e) => { e.preventDefault(); catchKeys[key] = true; });
+            el.addEventListener('pointerup', () => catchKeys[key] = false);
+            el.addEventListener('pointerleave', () => catchKeys[key] = false);
+            el.addEventListener('pointercancel', () => catchKeys[key] = false);
+        };
+        bindHold(btnLeft, 'left');
+        bindHold(btnRight, 'right');
+
+        // También mover tocando/arrastrando directamente en el canvas
+        const moveCatchToPointer = (e) => {
+            if (!catchRunning) return;
+            const rect = catchCanvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            if (px < catchPlayer.x - 5) catchPlayer.facing = -1;
+            else if (px > catchPlayer.x + 5) catchPlayer.facing = 1;
+            catchPlayer.x = Math.max(42, Math.min(catchCanvas.width - 42, px));
+        };
+        catchCanvas.addEventListener('pointerdown', moveCatchToPointer);
+        catchCanvas.addEventListener('pointermove', (e) => { if (e.buttons > 0 || e.pointerType === 'touch') moveCatchToPointer(e); });
+
+        /* =========================================================
+           6. MINIJUEGO 2: SALTO BULLY (ENDLESS RUNNER)
+           ========================================================= */
+        const jumpCanvas = document.getElementById('jump-canvas');
+        const jumpCtx = jumpCanvas.getContext('2d');
+        let jumpRunning = false;
+        let jumpScore = 0;
+        let jumpSpeed = 5.5;
+        let jumpObstacles = [];
+        let jumpSpawnTimer = 0;
+        let jumpPlayer = { x: 100, y: 0, vy: 0, groundY: 0, grounded: true, runTick: 0 };
+
+        function resizeJumpCanvas() {
+            const c = document.getElementById('jump-container');
+            if (!c) return;
+            jumpCanvas.width = c.clientWidth;
+            jumpCanvas.height = c.clientHeight;
+            jumpPlayer.groundY = jumpCanvas.height - 62;
+            jumpPlayer.x = Math.min(130, jumpCanvas.width * 0.22);
+            if (jumpPlayer.grounded) jumpPlayer.y = jumpPlayer.groundY;
+        }
+
+        function initJumpGame() {
+            resizeJumpCanvas();
+            jumpScore = 0;
+            jumpSpeed = 5.5;
+            jumpObstacles = [];
+            jumpSpawnTimer = 0;
+            jumpPlayer.y = jumpPlayer.groundY;
+            jumpPlayer.vy = 0;
+            jumpPlayer.grounded = true;
+            document.getElementById('jump-score').textContent = '0';
+            document.getElementById('jump-hint').classList.remove('hidden');
+            jumpRunning = true;
+            jumpLoop();
+        }
+
+        function doHorusJump() {
+            if (!jumpRunning) return;
+            document.getElementById('jump-hint').classList.add('hidden');
+            if (jumpPlayer.grounded) {
+                jumpPlayer.vy = -14.8;
+                jumpPlayer.grounded = false;
+                playSound('jump');
+            }
+        }
+
+        document.getElementById('jump-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); doHorusJump(); });
+        jumpCanvas.addEventListener('pointerdown', (e) => { e.preventDefault(); doHorusJump(); });
+
+        function jumpLoop() {
+            if (!jumpRunning) return;
+            jumpCtx.clearRect(0, 0, jumpCanvas.width, jumpCanvas.height);
+
+            // Suelo
+            jumpCtx.fillStyle = '#4ADE80';
+            jumpCtx.fillRect(0, jumpPlayer.groundY + 30, jumpCanvas.width, 40);
+            jumpCtx.fillStyle = '#16A34A';
+            jumpCtx.fillRect(0, jumpPlayer.groundY + 30, jumpCanvas.width, 6);
+
+            // Física de salto
+            jumpPlayer.vy += 0.72; // Gravedad
+            jumpPlayer.y += jumpPlayer.vy;
+            if (jumpPlayer.y >= jumpPlayer.groundY) {
+                jumpPlayer.y = jumpPlayer.groundY;
+                jumpPlayer.vy = 0;
+                jumpPlayer.grounded = true;
+            }
+
+            // Distancia y velocidad progresiva
+            jumpScore += 0.12;
+            const displayScore = Math.floor(jumpScore);
+            document.getElementById('jump-score').textContent = displayScore;
+            jumpSpeed = 5.5 + Math.min(6, jumpScore * 0.02);
+
+            // Obstáculos (conos y charcos)
+            jumpSpawnTimer++;
+            const minGap = Math.max(60, 110 - jumpSpeed * 3.5);
+            if (jumpSpawnTimer > minGap + Math.random() * 45) {
+                const isCone = Math.random() < 0.6;
+                jumpObstacles.push({
+                    x: jumpCanvas.width + 40,
+                    y: jumpPlayer.groundY + (isCone ? 12 : 24),
+                    type: isCone ? 'cone' : 'puddle',
+                    w: isCone ? 30 : 48,
+                    h: isCone ? 36 : 14
+                });
+                jumpSpawnTimer = 0;
+            }
+
+            for (let i = jumpObstacles.length - 1; i >= 0; i--) {
+                const ob = jumpObstacles[i];
+                ob.x -= jumpSpeed;
+
+                if (ob.type === 'cone') {
+                    jumpCtx.font = '38px serif';
+                    jumpCtx.textAlign = 'center';
+                    jumpCtx.textBaseline = 'middle';
+                    jumpCtx.fillText('🚧', ob.x, ob.y);
+                } else {
+                    // Charco de agua
+                    jumpCtx.fillStyle = '#38BDF8';
+                    jumpCtx.beginPath();
+                    jumpCtx.ellipse(ob.x, ob.y + 4, 28, 9, 0, 0, Math.PI * 2);
+                    jumpCtx.fill();
+                    jumpCtx.fillStyle = '#BAE6FD';
+                    jumpCtx.beginPath();
+                    jumpCtx.ellipse(ob.x - 8, ob.y + 2, 10, 3, 0, 0, Math.PI * 2);
+                    jumpCtx.fill();
+                }
+
+                // Colisión
+                const dx = Math.abs(ob.x - jumpPlayer.x);
+                const playerBottom = jumpPlayer.y + 30;
+                if (dx < 26 && playerBottom > ob.y - 6) {
+                    jumpRunning = false;
+                    playSound('bad');
+                    const isRec = saveScore('jump', displayScore);
+                    showGameOverModal({
+                        emoji: '🏃‍♂️',
+                        title: '¡¡Ups, obstáculo!!',
+                        message: `Horus corrió ${displayScore} metros`,
+                        isNewRecord: isRec,
+                        onRetry: initJumpGame
+                    });
+                    return;
+                }
+
+                if (ob.x < -60) jumpObstacles.splice(i, 1);
+            }
+
+            // Dibujar a Horus corriendo
+            jumpPlayer.runTick += 0.25;
+            const bounce = jumpPlayer.grounded ? Math.abs(Math.sin(jumpPlayer.runTick)) * -5 : 0;
+            drawHorusCanvas(jumpCtx, jumpPlayer.x, jumpPlayer.y, 0.95, 1, bounce);
+
+            jumpAnimId = requestAnimationFrame(jumpLoop);
+        }
+
+        /* =========================================================
+           7. MINIJUEGO 3: MEMORIA DE HORUS
+           ========================================================= */
+        const MEMORY_ITEMS = ['🐶', '🦴', '🎾', '🐾', '🍖', '🏆'];
+        let memoryFlipped = [];
+        let memoryMoves = 0;
+        let memoryPairs = 0;
+        let memoryLock = false;
+
+        function initMemoryGame() {
+            const grid = document.getElementById('memory-grid');
+            grid.innerHTML = '';
+            memoryFlipped = [];
+            memoryMoves = 0;
+            memoryPairs = 0;
+            memoryLock = false;
+            document.getElementById('memory-moves').textContent = '0';
+            document.getElementById('memory-pairs').textContent = '0';
+
+            // Duplicar y mezclar cartas
+            const deck = [...MEMORY_ITEMS, ...MEMORY_ITEMS].sort(() => Math.random() - 0.5);
+
+            deck.forEach((emoji) => {
+                const card = document.createElement('div');
+                card.className = 'memory-card w-full h-24 sm:h-28 md:h-32';
+                card.dataset.value = emoji;
+                card.innerHTML = `
+                    <div class="memory-card-inner">
+                        <div class="memory-card-front">
+                            <span class="text-3xl sm:text-4xl text-amber-100 opacity-90">🐾</span>
+                        </div>
+                        <div class="memory-card-back">
+                            <span class="text-4xl sm:text-5xl">${emoji}</span>
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('click', () => flipCard(card));
+                grid.appendChild(card);
+            });
+        }
+
+        function flipCard(card) {
+            if (memoryLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+            playSound('flip');
+            card.classList.add('flipped');
+            memoryFlipped.push(card);
+
+            if (memoryFlipped.length === 2) {
+                memoryMoves++;
+                document.getElementById('memory-moves').textContent = memoryMoves;
+                const [c1, c2] = memoryFlipped;
+
+                if (c1.dataset.value === c2.dataset.value) {
+                    c1.classList.add('matched');
+                    c2.classList.add('matched');
+                    memoryPairs++;
+                    document.getElementById('memory-pairs').textContent = memoryPairs;
+                    memoryFlipped = [];
+                    playSound('good');
+
+                    if (memoryPairs === MEMORY_ITEMS.length) {
+                        playSound('win');
+                        const isRec = saveScore('memory', memoryMoves);
+                        setTimeout(() => {
+                            showGameOverModal({
+                                emoji: '🎉',
+                                title: '¡Memoria de campeón!',
+                                message: `Completado en ${memoryMoves} movimientos`,
+                                isNewRecord: isRec,
+                                onRetry: initMemoryGame
+                            });
+                        }, 450);
+                    }
+                } else {
+                    memoryLock = true;
+                    setTimeout(() => {
+                        c1.classList.remove('flipped');
+                        c2.classList.remove('flipped');
+                        memoryFlipped = [];
+                        memoryLock = false;
+                    }, 750);
+                }
+            }
+        }
+
+        /* =========================================================
+           8. EVENTOS GLOBALES (TECLADO + REDIMENSIONADO)
+           ========================================================= */
+        window.addEventListener('keydown', (e) => {
+            if (currentScreen === 'catch') {
+                if (e.key === 'ArrowLeft') catchKeys.left = true;
+                if (e.key === 'ArrowRight') catchKeys.right = true;
+            } else if (currentScreen === 'jump') {
+                if (e.code === 'Space' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    doHorusJump();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') catchKeys.left = false;
+            if (e.key === 'ArrowRight') catchKeys.right = false;
+        });
+
+        window.addEventListener('resize', () => {
+            if (currentScreen === 'catch') resizeCatchCanvas();
+            if (currentScreen === 'jump') resizeJumpCanvas();
+        });
+
+        // Inicializar marcadores al cargar
+        window.onload = function () {
+            updateScoreDisplays();
+        };
+    </script>
+</body>
+</html>
